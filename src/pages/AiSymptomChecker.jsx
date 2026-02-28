@@ -1,0 +1,122 @@
+import { useState, useEffect } from 'react'
+import Layout from '../components/Layout'
+import { useAuth } from '../context/AuthContext'
+import { symptomChecker } from '../api/ai'
+import { listPatients } from '../api/patients'
+
+const RISK_FLAG_LABELS = {
+  repeated_pattern: 'Repeated/similar symptoms pattern',
+  chronic_indicators: 'Possible chronic condition indicators',
+  high_risk_combination: 'High-risk symptom/demographic combination',
+  elevated_risk_history: 'Elevated risk in recent history',
+  repeated_visits: 'Multiple symptom checks in short period',
+}
+
+export default function AiSymptomChecker() {
+  const { user } = useAuth()
+  const isPro = user?.subscriptionPlan === 'pro' || user?.role === 'admin'
+  const [patients, setPatients] = useState([])
+  const [form, setForm] = useState({ symptoms: '', age: '', gender: '', history: '', patientId: '' })
+  const [result, setResult] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (user?.role === 'doctor' || user?.role === 'admin') {
+      listPatients().then((r) => setPatients(r.data || [])).catch(() => {})
+    }
+  }, [user?.role])
+
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    setError('')
+    setResult(null)
+    setLoading(true)
+    symptomChecker({
+      symptoms: form.symptoms,
+      age: form.age ? Number(form.age) : undefined,
+      gender: form.gender || undefined,
+      history: form.history || undefined,
+      patientId: form.patientId || undefined,
+    })
+      .then((res) => setResult(res.data))
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false))
+  }
+
+  return (
+    <Layout>
+      <h1 className="page-title">AI Symptom Checker</h1>
+      <p style={{ color: '#64748b', marginBottom: '1rem' }}>Enter symptoms for possible conditions, risk level, and suggested tests. AI assists but does not replace a doctor.</p>
+      {!isPro && (
+        <div className="card" style={{ maxWidth: 560, background: '#fef3c7', border: '1px solid #f59e0b' }}>
+          <p style={{ margin: 0 }}><strong>Pro feature.</strong> AI Symptom Checker is available on the Pro plan. Contact your admin to upgrade.</p>
+        </div>
+      )}
+      <div className="card" style={{ maxWidth: 560, opacity: isPro ? 1 : 0.7 }}>
+        <form onSubmit={handleSubmit}>
+          {error && <p className="error-msg">{error}</p>}
+          <div className="form-group">
+            <label>Symptoms *</label>
+            <textarea value={form.symptoms} onChange={(e) => setForm((f) => ({ ...f, symptoms: e.target.value }))} rows={3} required placeholder="e.g. headache, fever, fatigue" />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+            <div className="form-group">
+              <label>Age</label>
+              <input type="number" min="1" value={form.age} onChange={(e) => setForm((f) => ({ ...f, age: e.target.value }))} />
+            </div>
+            <div className="form-group">
+              <label>Gender</label>
+              <select value={form.gender} onChange={(e) => setForm((f) => ({ ...f, gender: e.target.value }))}>
+                <option value="">—</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+          </div>
+          <div className="form-group">
+            <label>Medical history (optional)</label>
+            <textarea value={form.history} onChange={(e) => setForm((f) => ({ ...f, history: e.target.value }))} rows={2} placeholder="Relevant past conditions or medications" />
+          </div>
+          {patients.length > 0 && (
+            <div className="form-group">
+              <label>Link to patient (optional)</label>
+              <select value={form.patientId} onChange={(e) => setForm((f) => ({ ...f, patientId: e.target.value }))}>
+                <option value="">— None —</option>
+                {patients.map((p) => (
+                  <option key={p._id} value={p._id}>{p.name} (ID: {p._id.slice(-6)})</option>
+                ))}
+              </select>
+              <p style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '0.25rem' }}>Linking a patient enables repeated-visit and risk-history flagging.</p>
+            </div>
+          )}
+          <button type="submit" className="btn btn-primary" disabled={loading || !isPro}>{loading ? 'Checking…' : 'Get AI suggestions'}</button>
+        </form>
+      </div>
+      {result && (
+        <div className="card" style={{ marginTop: '1rem', maxWidth: 560 }}>
+          <h3 style={{ marginBottom: '0.5rem' }}>AI Response</h3>
+          {result.model && (
+            <p style={{ fontSize: '0.85rem', color: '#64748b', marginBottom: '0.5rem' }}>
+              Generated by: <strong>{result.model}</strong>
+            </p>
+          )}
+          <p style={{ whiteSpace: 'pre-wrap' }}>{result.aiResponse}</p>
+          {result.riskLevel && <p><strong>Risk level:</strong> {result.riskLevel}</p>}
+          {result.riskFlags?.length > 0 && (
+            <div style={{ marginTop: '0.75rem', padding: '0.75rem', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8 }}>
+              <strong style={{ color: '#b91c1c' }}>Risk flags</strong>
+              <ul style={{ margin: '0.5rem 0 0 1rem', padding: 0 }}>
+                {result.riskFlags.map((key) => (
+                  <li key={key} style={{ marginBottom: '0.25rem' }}>{RISK_FLAG_LABELS[key] || key}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {result.suggestedTests?.length > 0 && <p><strong>Suggested tests:</strong> {result.suggestedTests.join(', ')}</p>}
+        </div>
+      )}
+    </Layout>
+  )
+}
