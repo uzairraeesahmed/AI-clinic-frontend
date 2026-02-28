@@ -1,5 +1,4 @@
-import { api } from './client';
-
+import { api, API_BASE } from './client';
 
 export function listPrescriptions(params = {}) {
   const q = new URLSearchParams(params).toString();
@@ -15,6 +14,5 @@ export function createPrescription(body) {
 }
 
 export function getPrescriptionPdfUrl(id) {
-  const base = import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL.replace(/\/$/, '') : '';
-  return base ? `${base}/api/prescriptions/${id}/pdf` : `/api/prescriptions/${id}/pdf`;
+  return `${API_BASE}/prescriptions/${id}/pdf`;
 }

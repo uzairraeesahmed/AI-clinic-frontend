@@ -1,4 +1,9 @@
-const API_BASE = import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL.replace(/\/$/, '') : '/api';
+// Always include /api so requests hit backend's /api/* routes (fixes 404 when VITE_API_URL is backend origin)
+function getApiBase() {
+  const raw = import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL.replace(/\/$/, '') : '';
+  return raw ? (raw.endsWith('/api') ? raw : `${raw}/api`) : '/api';
+}
+export const API_BASE = getApiBase();
 
 export async function api(endpoint, options = {}) {
   const { method = 'GET', body, headers = {} } = options;

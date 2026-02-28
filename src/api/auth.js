@@ -1,5 +1,5 @@
-const base = import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL.replace(/\/$/, '') : '/api';
-const API_BASE = base + '/auth';
+import { API_BASE as API_ROOT } from './client';
+const API_BASE = API_ROOT + '/auth';
 
 const opts = (method, body) => ({
   method,

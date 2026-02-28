@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL.replace(/\/$/, '') : '/api';
+import { API_BASE } from './client';
 
 /**
  * Upload a file (avatar or document). Returns { url }.
